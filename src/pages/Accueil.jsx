@@ -9,8 +9,8 @@ export default function Accueil() {
           <p className="hero-eyebrow">Bienvenue à {universite.nomComplet}</p>
           <h1>{universite.slogan}</h1>
           <p className="hero-texte">
-            Depuis 1974, notre université forme les dirigeants, chercheurs et entrepreneurs de demain.
-            Rejoignez une communauté de 12 400 étudiants sur un campus d'exception.
+            Depuis notre création, l'Université HEC-Tchad forme les dirigeants, chercheurs et entrepreneurs de demain.
+            Rejoignez une communauté de 12 400 étudiants sur un campus d'exception à N'Djamena.
           </p>
           <div className="hero-actions">
             <Link to="/admission" className="btn btn-or">Candidater maintenant</Link>

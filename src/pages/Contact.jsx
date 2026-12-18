@@ -21,7 +21,7 @@ export default function Contact() {
               <li><strong>Adresse :</strong> {universite.adresse}</li>
               <li><strong>Téléphone :</strong> {universite.telephone}</li>
               <li><strong>Email :</strong> {universite.email}</li>
-              <li><strong>Métro :</strong> Ligne 8 — Station Connaissance</li>
+              <li><strong>Accès :</strong> en plein cœur de N'Djamena, à 10 minutes de l'aéroport international</li>
             </ul>
             <div className="carte-plan" aria-label="Carte du campus stylisée">
               <div className="plan-rue" />

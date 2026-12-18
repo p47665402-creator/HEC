@@ -1,10 +1,10 @@
 export const universite = {
-  nom: "HEC",
-  nomComplet: "Hautes Études Commerciales",
+  nom: "HEC-Tchad",
+  nomComplet: "Université HEC-Tchad",
   slogan: "L'excellence académique au service de votre avenir",
-  adresse: "12 avenue de la Connaissance, 75008 Paris",
-  telephone: "+33 1 45 62 80 00",
-  email: "contact@hec-universite.fr",
+  adresse: "N'Djamena, République du Tchad",
+  telephone: "+235 22 51 62 00",
+  email: "contact@hec-tchad.td",
 }
 
 export const formations = [

@@ -41,7 +41,7 @@ export default function Footer() {
       </div>
       <div className="footer-bottom container">
         <span>© {new Date().getFullYear()} {universite.nomComplet}. Tous droits réservés.</span>
-        <span>Accréditée par le Ministère de l'Enseignement Supérieur</span>
+        <span>Accréditée par le Ministère de l'Enseignement Supérieur du Tchad</span>
       </div>
     </footer>
   )

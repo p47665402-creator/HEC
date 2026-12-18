@@ -58,7 +58,7 @@ export default function PortailEtudiant() {
       <section className="section">
         <div className="container container-etroit">
           <form className="formulaire carte carte-portail" onSubmit={connexion}>
-            <label>Identifiant<input name="identifiant" type="text" required placeholder="prenom.nom@etu.hec-universite.fr" /></label>
+            <label>Identifiant<input name="identifiant" type="text" required placeholder="prenom.nom@etu.hec-tchad.td" /></label>
             <label>Mot de passe<input name="motdepasse" type="password" required placeholder="••••••••" /></label>
             {erreur && <p className="alerte-erreur">Veuillez renseigner tous les champs.</p>}
             <button type="submit" className="btn btn-primaire">Se connecter</button>

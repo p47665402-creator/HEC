@@ -27,7 +27,7 @@ export default function Partenariats() {
             <h2>Devenir partenaire</h2>
             <p>Chaires, recrutement, projets étudiants : construisons ensemble un partenariat sur mesure.</p>
           </div>
-          <a href="mailto:partenariats@hec-universite.fr" className="btn btn-or btn-lg">Contacter le service partenariats</a>
+          <a href="mailto:partenariats@hec-tchad.td" className="btn btn-or btn-lg">Contacter le service partenariats</a>
         </div>
       </section>
     </>
