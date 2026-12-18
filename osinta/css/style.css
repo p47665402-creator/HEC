@@ -33,6 +33,9 @@ body {
 .logo { margin: 0; font-size: 1.9rem; letter-spacing: 2px; }
 .tagline { margin: .3rem 0 0; color: var(--text-dim); }
 .tagline strong { color: var(--accent); }
+.apps-nav { margin: .6rem 0 0; font-size: .85rem; }
+.apps-nav a { color: var(--accent2); text-decoration: none; }
+.apps-nav a:hover { text-decoration: underline; }
 
 .search-box {
   margin: 1.6rem 0;

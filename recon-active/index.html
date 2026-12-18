@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RECON-ACTIVE — Reconnaissance active de domaine</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <h1 class="logo">⚡ RECON-ACTIVE</h1>
+      <p class="tagline">Reconnaissance <strong>active</strong> — cette outil contacte <strong>directement la cible</strong></p>
+      <p class="apps-nav"><a href="../osinta/">🛰️ OSINTA (passif)</a> · <strong>⚡ RECON-ACTIVE</strong></p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="legal-box">
+      <h2>⚠️ Autorisation obligatoire</h2>
+      <p>
+        La reconnaissance active envoie des requêtes <strong>directement au système cible</strong>.
+        Scanner un système sans autorisation est <strong>illégal</strong> (articles 323-1 et suivants du
+        Code pénal français et équivalents locaux). Utilisez cet outil uniquement sur vos propres
+        actifs ou avec une <strong>autorisation écrite</strong> du propriétaire.
+      </p>
+      <label class="legal-check">
+        <input type="checkbox" id="legal-ok" />
+        Je certifie être propriétaire de la cible ou détenir une autorisation explicite pour la tester.
+      </label>
+    </section>
+
+    <section class="search-box">
+      <form id="recon-form" autocomplete="off">
+        <input
+          type="text"
+          id="target-input"
+          placeholder="exemple.com ou 93.184.216.34"
+          spellcheck="false"
+          aria-label="Cible à analyser"
+        />
+        <button type="submit" id="run-btn" disabled>Lancer la reconnaissance active</button>
+      </form>
+      <p class="hint">Modules : énumération DNS de sous-domaines · détection de ports web · sonde HTTP &amp; empreinte technique · fichiers sensibles</p>
+    </section>
+
+    <section id="progress-panel" class="panel hidden">
+      <h2>Journal de progression</h2>
+      <div id="log" class="log" aria-live="polite"></div>
+    </section>
+
+    <section id="summary-panel" class="panel hidden">
+      <h2>Résumé</h2>
+      <div id="summary-cards" class="cards"></div>
+    </section>
+
+    <section id="dns-panel" class="panel hidden">
+      <h2>Sous-domaines résolus (énumération active)</h2>
+      <div id="dns-content" class="content"></div>
+    </section>
+
+    <section id="ports-panel" class="panel hidden">
+      <h2>Ports web détectés</h2>
+      <div id="ports-content" class="content"></div>
+    </section>
+
+    <section id="http-panel" class="panel hidden">
+      <h2>Sonde HTTP &amp; empreinte technique</h2>
+      <div id="http-content" class="content"></div>
+    </section>
+
+    <section id="paths-panel" class="panel hidden">
+      <h2>Fichiers &amp; chemins sensibles</h2>
+      <div id="paths-content" class="content"></div>
+    </section>
+
+    <section id="export-panel" class="panel hidden">
+      <h2>Export</h2>
+      <div class="export-row">
+        <button id="export-json">⬇️ Exporter le rapport (JSON)</button>
+        <button id="export-md">⬇️ Exporter le rapport (Markdown)</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        ⚠️ <strong>Usage légal uniquement.</strong> Cet outil envoie des requêtes directes à la cible :
+        vos requêtes apparaîtront dans ses journaux. Les limites du navigateur (pas de scan TCP SYN,
+        contenu mixte HTTPS→HTTP bloqué) sont contournées via des proxys publics pour certains tests —
+        c'est alors l'adresse du proxy qui contacte la cible.
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
