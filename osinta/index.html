@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSINTA — Reconnaissance passive de domaine</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <h1 class="logo">🛰️ OSINTA</h1>
+      <p class="tagline">Reconnaissance <strong>100 % passive</strong> d'un nom de domaine — aucune requête directe vers la cible</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="search-box">
+      <form id="recon-form" autocomplete="off">
+        <input
+          type="text"
+          id="domain-input"
+          placeholder="exemple.com"
+          spellcheck="false"
+          aria-label="Nom de domaine à analyser"
+        />
+        <button type="submit" id="run-btn">Lancer la reconnaissance</button>
+      </form>
+      <p class="hint">Sources interrogeées : RDAP/WHOIS · DNS (DoH) · crt.sh · HackerTarget · Wayback Machine · urlscan.io · Shodan InternetDB · ipwho.is</p>
+    </section>
+
+    <section id="progress-panel" class="panel hidden">
+      <h2>Journal de progression</h2>
+      <div id="log" class="log" aria-live="polite"></div>
+    </section>
+
+    <section id="summary-panel" class="panel hidden">
+      <h2>Résumé</h2>
+      <div id="summary-cards" class="cards"></div>
+    </section>
+
+    <section id="whois-panel" class="panel hidden">
+      <h2>WHOIS / RDAP</h2>
+      <div id="whois-content" class="content"></div>
+    </section>
+
+    <section id="dns-panel" class="panel hidden">
+      <h2>Enregistrements DNS</h2>
+      <div id="dns-content" class="content"></div>
+    </section>
+
+    <section id="subs-panel" class="panel hidden">
+      <h2>Sous-domaines</h2>
+      <div id="subs-content" class="content"></div>
+    </section>
+
+    <section id="infra-panel" class="panel hidden">
+      <h2>Adresses IP &amp; Infrastructure</h2>
+      <div id="infra-content" class="content"></div>
+    </section>
+
+    <section id="email-panel" class="panel hidden">
+      <h2>Sécurité e-mail</h2>
+      <div id="email-content" class="content"></div>
+    </section>
+
+    <section id="history-panel" class="panel hidden">
+      <h2>URLs historiques &amp; observations</h2>
+      <div id="history-content" class="content"></div>
+    </section>
+
+    <section id="score-panel" class="panel hidden">
+      <h2>Surface d'exposition &amp; export</h2>
+      <div id="score-content" class="content"></div>
+      <div class="export-row">
+        <button id="export-json">⬇️ Exporter le rapport (JSON)</button>
+        <button id="export-md">⬇️ Exporter le rapport (Markdown)</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        ⚠️ <strong>Usage légal uniquement.</strong> OSINTA n'envoie aucune requête au domaine cible :
+        toutes les données proviennent de services tiers publics (OSINT passif). Les résultats dépendent
+        de la disponibilité et des quotas de ces services.
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
