@@ -1,6 +1,9 @@
 name: Déployer OSINTA sur GitHub Pages
 
 on:
+  push:
+    branches: [main]
+    paths: ["osinta/**", ".github/workflows/deploy-pages.yml"]
   workflow_dispatch:
 
 permissions:
