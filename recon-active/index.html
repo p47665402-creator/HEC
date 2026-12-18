@@ -12,7 +12,7 @@
     <div class="container header-inner">
       <h1 class="logo">⚡ RECON-ACTIVE</h1>
       <p class="tagline">Reconnaissance <strong>active</strong> — cette outil contacte <strong>directement la cible</strong></p>
-      <p class="apps-nav"><a href="../osinta/">🛰️ OSINTA (passif)</a> · <strong>⚡ RECON-ACTIVE</strong></p>
+      <p class="apps-nav"><a href="../osinta/">🛰️ OSINTA (passif)</a> · <strong>⚡ RECON-ACTIVE (actif)</strong></p>
     </div>
   </header>
 
@@ -40,24 +40,47 @@
           spellcheck="false"
           aria-label="Cible à analyser"
         />
-        <button type="submit" id="run-btn" disabled>Lancer la reconnaissance active</button>
+        <input
+          type="text"
+          id="extra-subs"
+          placeholder="Sous-domaines supplémentaires (séparés par des virgules, optionnel)"
+          spellcheck="false"
+          aria-label="Sous-domaines supplémentaires"
+        />
+        <button type="submit" id="run-btn" disabled>🚀 Lancer la reconnaissance active</button>
+        <button type="button" id="stop-btn" class="btn-stop hidden">⏹ Arrêter</button>
       </form>
-      <p class="hint">Modules : énumération DNS de sous-domaines · détection de ports web · sonde HTTP &amp; empreinte technique · fichiers sensibles</p>
+      <p class="hint">
+        Modules : énumération DNS + wildcard + takeover · DNS inverse · ports web · sonde HTTP &amp; empreinte ·
+        en-têtes de sécurité · CORS · fichiers sensibles · intel de la page d'accueil · score d'exposition
+      </p>
     </section>
 
     <section id="progress-panel" class="panel hidden">
       <h2>Journal de progression</h2>
+      <div class="progress"><div id="progress-bar" class="progress-bar" style="width:0%"></div></div>
       <div id="log" class="log" aria-live="polite"></div>
     </section>
 
     <section id="summary-panel" class="panel hidden">
-      <h2>Résumé</h2>
+      <h2>Résumé &amp; score d'exposition</h2>
       <div id="summary-cards" class="cards"></div>
+      <div id="score-content"></div>
     </section>
 
     <section id="dns-panel" class="panel hidden">
       <h2>Sous-domaines résolus (énumération active)</h2>
       <div id="dns-content" class="content"></div>
+    </section>
+
+    <section id="takeover-panel" class="panel hidden">
+      <h2>Candidats au détournement de sous-domaine (takeover)</h2>
+      <div id="takeover-content" class="content"></div>
+    </section>
+
+    <section id="ptr-panel" class="panel hidden">
+      <h2>DNS inverse (PTR)</h2>
+      <div id="ptr-content" class="content"></div>
     </section>
 
     <section id="ports-panel" class="panel hidden">
@@ -70,9 +93,24 @@
       <div id="http-content" class="content"></div>
     </section>
 
+    <section id="headers-panel" class="panel hidden">
+      <h2>En-têtes de sécurité HTTP</h2>
+      <div id="headers-content" class="content"></div>
+    </section>
+
+    <section id="cors-panel" class="panel hidden">
+      <h2>Politique CORS</h2>
+      <div id="cors-content" class="content"></div>
+    </section>
+
     <section id="paths-panel" class="panel hidden">
       <h2>Fichiers &amp; chemins sensibles</h2>
       <div id="paths-content" class="content"></div>
+    </section>
+
+    <section id="intel-panel" class="panel hidden">
+      <h2>Renseignements de la page d'accueil</h2>
+      <div id="intel-content" class="content"></div>
     </section>
 
     <section id="export-panel" class="panel hidden">

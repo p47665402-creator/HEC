@@ -57,6 +57,47 @@ body {
 .apps-nav { margin: .6rem 0 0; font-size: .85rem; }
 .apps-nav a { color: var(--accent2); text-decoration: none; }
 .apps-nav a:hover { text-decoration: underline; }
+
+#recon-form { display: flex; gap: .6rem; flex-wrap: wrap; }
+#extra-subs {
+  flex: 1 1 100%;
+  padding: .6rem 1rem;
+  background: #0a0e14;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: .85rem;
+}
+#extra-subs:focus { outline: none; border-color: var(--accent2); }
+
+.btn-stop {
+  padding: .75rem 1.3rem;
+  background: var(--danger);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.progress {
+  height: 8px;
+  background: #0a0e14;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: .8rem;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width .4s ease;
+}
+
+.missing { color: var(--danger); font-weight: 700; }
+.present { color: var(--accent); font-weight: 700; }
 #recon-form { display: flex; gap: .6rem; flex-wrap: wrap; }
 #domain-input {
   flex: 1 1 260px;
