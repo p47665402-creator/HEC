@@ -1,0 +1,126 @@
+{
+  "target": "http://127.0.0.1:3000",
+  "source": {
+    "repository": "juice-shop/juice-shop",
+    "commit": "2ce4a9b3f6eabb27affe2cdb80cee71958142ac2",
+    "version": "20.5.0"
+  },
+  "collected_at": "2026-12-19T23:45:02.173Z",
+  "redaction": "No authentication token, private key, password hash, card number or log content is included.",
+  "tests": [
+    {
+      "id": "login_normal",
+      "request": "POST /rest/user/login with preloaded customer credentials",
+      "status": 200,
+      "result": "authentication token returned; value redacted"
+    },
+    {
+      "id": "login_sqli",
+      "request": "POST /rest/user/login with email=' OR 1=1-- and an invalid password",
+      "status": 200,
+      "result": "authenticated as admin@juice-sh.op; token returned; value redacted"
+    },
+    {
+      "id": "login_invalid",
+      "request": "POST /rest/user/login with unknown account",
+      "status": 401,
+      "result": "Invalid email or password"
+    },
+    {
+      "id": "search_sqli_true",
+      "request": "GET /rest/products/search?q=zzzz' OR 1=1)) -- ",
+      "status": 200,
+      "result": "56 products returned"
+    },
+    {
+      "id": "search_sqli_false",
+      "request": "GET /rest/products/search?q=zzzz' OR 1=2)) -- ",
+      "status": 200,
+      "result": "0 products returned"
+    },
+    {
+      "id": "idor_basket",
+      "request": "GET /rest/basket/1 with customer token for user id 2",
+      "status": 200,
+      "result": "returned basket id=1, UserId=1, 3 products"
+    },
+    {
+      "id": "users_customer",
+      "request": "GET /api/Users with customer token",
+      "status": 200,
+      "result": "24 user records; fields include email, role, lastLoginIp and deluxeToken"
+    },
+    {
+      "id": "user_bola",
+      "request": "GET /api/Users/1 with customer token",
+      "status": 200,
+      "result": "returned user id=1; deluxeToken field present"
+    },
+    {
+      "id": "authentication_details_customer",
+      "request": "GET /rest/user/authentication-details with customer token",
+      "status": 200,
+      "result": "24 user records; fields include email, role, lastLoginIp, password mask and totpSecret mask"
+    },
+    {
+      "id": "jwt_forgery",
+      "request": "RS256 token signed with the source-embedded private key and used for GET /api/Users and GET /api/Cards",
+      "status": "200/200",
+      "result": "24 users returned; 2 cards returned for UserId=1; token and key redacted"
+    },
+    {
+      "id": "application_configuration",
+      "request": "GET /rest/admin/application-configuration without authentication",
+      "status": 200,
+      "result": "36154-byte JSON configuration returned"
+    },
+    {
+      "id": "directory_listing",
+      "request": "GET /ftp/, /encryptionkeys/ and /support/logs/ without authentication",
+      "status": "200/200/200",
+      "result": "directory listings returned"
+    },
+    {
+      "id": "sensitive_files",
+      "request": "GET selected files without authentication",
+      "status": "200",
+      "result": "/encryptionkeys/premium.key (50 bytes), /ftp/acquisitions.md (909 bytes), /support/logs/audit.json (378 bytes), access log (6426 bytes); content not included"
+    },
+    {
+      "id": "metrics",
+      "request": "GET /metrics without authentication",
+      "status": 200,
+      "result": "25670-byte Prometheus metrics response"
+    },
+    {
+      "id": "open_redirect",
+      "request": "GET /redirect?to=https://example.com/https://github.com/juice-shop/juice-shop without following redirect",
+      "status": 302,
+      "result": "Location: https://example.com/https://github.com/juice-shop/juice-shop"
+    },
+    {
+      "id": "login_rate_limit",
+      "request": "Six invalid POST /rest/user/login attempts",
+      "status": "401,401,401,401,401,401",
+      "result": "No HTTP 429 observed"
+    },
+    {
+      "id": "path_traversal_checks",
+      "request": "Encoded traversal attempts against /ftp, /encryptionkeys and /support/logs",
+      "status": "403 for all tested payloads",
+      "result": "No traversal confirmed with the tested payloads"
+    },
+    {
+      "id": "headers",
+      "request": "GET /rest/products/search?q=apple and GET /api/Users",
+      "status": "200/401",
+      "result": "Access-Control-Allow-Origin: *, X-Content-Type-Options: nosniff, X-Frame-Options: SAMEORIGIN; Content-Security-Policy and Strict-Transport-Security absent"
+    },
+    {
+      "id": "malformed_json",
+      "request": "POST /rest/user/login with malformed JSON body",
+      "status": 500,
+      "result": "SyntaxError message returned in HTML error page"
+    }
+  ]
+}

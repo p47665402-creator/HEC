@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit de sécurité — OWASP Juice Shop</title>
+<style>
+body { font-family: Arial, Helvetica, sans-serif; line-height: 1.55; color: #172033; max-width: 1180px; margin: 0 auto; padding: 32px; background: #f7f9fc; }
+h1, h2, h3 { color: #123b66; }
+h1 { border-bottom: 4px solid #2b6cb0; padding-bottom: 12px; }
+h2 { margin-top: 36px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0; background: white; }
+th, td { border: 1px solid #cbd5e1; padding: 8px; vertical-align: top; }
+th { background: #e6eef8; text-align: left; }
+code { background: #edf2f7; padding: 2px 4px; }
+blockquote { border-left: 4px solid #d69e2e; padding: 10px 16px; background: #fff8e6; }
+pre { background: #172033; color: #f7fafc; padding: 16px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Audit de sécurité — OWASP Juice Shop</h1>
+<p><strong>Rapport technique de pentest applicatif</strong><br />
+<strong>Cible :</strong> instance locale OWASP Juice Shop 20.5.0<br />
+<strong>URL :</strong> <code>http://127.0.0.1:3000</code><br />
+<strong>Source :</strong> <code>juice-shop/juice-shop</code>, commit <code>2ce4a9b3f6eabb27affe2cdb80cee71958142ac2</code><br />
+<strong>Date :</strong> 2026-12-19<br />
+<strong>Environnement :</strong> sandbox local, écoute loopback uniquement</p>
+<blockquote>
+<p>Application intentionnellement vulnérable. Ce rapport documente des exercices de formation et ne doit pas être interprété comme une certification de sécurité de production.</p>
+</blockquote>
+<h2>1. Résumé exécutif</h2>
+<p>L’audit a identifié <strong>18 constats</strong> : <strong>4 critiques</strong>, <strong>6 élevés</strong> et <strong>8 moyens</strong>. Les constats dynamiques ont été reproduits contre l’instance locale; les autres sont explicitement marqués comme revue de code ou scan de dépendances.</p>
+<table>
+<thead>
+<tr>
+<th>Gravité</th>
+<th style="text-align: right;">Nombre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Critique</td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td>Élevée</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>Moyenne</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td>Faible</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>18</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Les risques les plus urgents sont la falsification de jetons JWT, l’injection SQL dans la connexion, l’inscription avec rôle administrateur et l’extraction ZIP potentiellement arbitraire.</p>
+<h2>2. Périmètre de l’audit</h2>
+<ul>
+<li>Application web et API REST de Juice Shop.</li>
+<li>Authentification, sessions, JWT et contrôle d’accès.</li>
+<li>Recherche, paniers, utilisateurs, configuration, fichiers, journaux et métriques.</li>
+<li>Analyse du code source et inventaire des dépendances.</li>
+<li>Aucun test contre <code>juice-shop.herokuapp.com</code> ou tout autre système externe.</li>
+</ul>
+<h2>3. Méthodologie</h2>
+<ol>
+<li>Reconnaissance HTTP et cartographie des routes.</li>
+<li>Analyse systématique des catégories OWASP Top 10.</li>
+<li>Tests manuels ciblés avec <code>curl</code> et scripts Python/Node.js locaux.</li>
+<li>Revue du code source pour les causes racines.</li>
+<li>Validation des preuves et élimination des faux positifs.</li>
+<li>Évaluation CVSS v4.0 et plan de remédiation.</li>
+</ol>
+<p>OWASP ZAP, Burp Suite, Nmap, Nuclei et SQLMap n’ont pas été nécessaires pour les tests manuels limités et non destructifs. <code>npm audit</code> a été utilisé pour l’inventaire des dépendances.</p>
+<h2>4. Environnement technique</h2>
+<ul>
+<li>Node.js 22.24.0, npm 10.9.9.</li>
+<li>Express, Sequelize, SQLite, MarsDB et frontend Angular.</li>
+<li>Juice Shop 20.5.0, code source officiel cloné localement.</li>
+<li>Serveur forcé sur <code>127.0.0.1:3000</code>; vérification de l’adresse d’écoute dans <code>/proc/net/tcp</code>.</li>
+</ul>
+<h2>5. Cartographie de l’application</h2>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Endpoints principaux</th>
+<th>Observations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authentification</td>
+<td><code>/rest/user/login</code>, <code>/rest/user/reset-password</code>, passkeys, 2FA</td>
+<td>JWT RS256 et cookie frontend.</td>
+</tr>
+<tr>
+<td>API générée</td>
+<td><code>/api/Users</code>, <code>/api/Products</code>, <code>/api/Cards</code>, <code>/api/BasketItems</code></td>
+<td>Contrôle d’accès hétérogène.</td>
+</tr>
+<tr>
+<td>REST personnalisé</td>
+<td><code>/rest/products/search</code>, <code>/rest/basket/:id</code>, <code>/rest/user/authentication-details</code></td>
+<td>Requêtes SQL et IDOR confirmés.</td>
+</tr>
+<tr>
+<td>Fichiers</td>
+<td><code>/ftp</code>, <code>/encryptionkeys</code>, <code>/support/logs</code></td>
+<td>Listings et fichiers accessibles sans authentification.</td>
+</tr>
+<tr>
+<td>Opérations</td>
+<td><code>/rest/admin/application-configuration</code>, <code>/metrics</code></td>
+<td>Exposition publique confirmée.</td>
+</tr>
+<tr>
+<td>Upload / récupération d’URL</td>
+<td><code>/file-upload</code>, <code>/profile/image/url</code></td>
+<td>Surfaces SSRF/ZIP à corriger par revue de code.</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Résultats OWASP Top 10</h2>
+<table>
+<thead>
+<tr>
+<th>Catégorie</th>
+<th>Constats associés</th>
+<th>Résultat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A01 Broken Access Control</td>
+<td>JS-004, JS-005, JS-006, JS-009, JS-013, JS-015, JS-017</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A02 Cryptographic Failures</td>
+<td>JS-001, JS-012, JS-014</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A03 Injection</td>
+<td>JS-002, JS-003</td>
+<td>Constats dynamiques confirmés</td>
+</tr>
+<tr>
+<td>A04 Insecure Design</td>
+<td>JS-005, JS-009, JS-013, JS-016, JS-017</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A05 Security Misconfiguration</td>
+<td>JS-007, JS-008, JS-011</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A06 Vulnerable and Outdated Components</td>
+<td>JS-018</td>
+<td>Scan de dépendances</td>
+</tr>
+<tr>
+<td>A07 Identification and Authentication Failures</td>
+<td>JS-001, JS-010, JS-012, JS-014, JS-015</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A08 Software and Data Integrity Failures</td>
+<td>Aucun constat spécifique supplémentaire confirmé</td>
+<td>Non évalué exhaustivement</td>
+</tr>
+<tr>
+<td>A09 Security Logging and Monitoring Failures</td>
+<td>JS-006, JS-007, JS-008, JS-010</td>
+<td>Constats confirmés</td>
+</tr>
+<tr>
+<td>A10 Mishandling of Exceptional Conditions</td>
+<td>JS-011, JS-016</td>
+<td>Constats confirmés</td>
+</tr>
+</tbody>
+</table>
+<h2>7. Tableau des vulnérabilités</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Nom</th>
+<th>Catégorie OWASP</th>
+<th>Gravité</th>
+<th style="text-align: right;">CVSS v4.0</th>
+<th>Vérification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JS-001</td>
+<td>Clé privée JWT intégrée au code et falsification de jetons</td>
+<td>A07: Identification and Authentication Failures / A02: Cryptographic Failures</td>
+<td>Critique</td>
+<td style="text-align: right;">9.3</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-002</td>
+<td>Injection SQL dans l'authentification</td>
+<td>A03: Injection</td>
+<td>Critique</td>
+<td style="text-align: right;">9.3</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-003</td>
+<td>Injection SQL dans la recherche de produits</td>
+<td>A03: Injection</td>
+<td>Élevée</td>
+<td style="text-align: right;">8.7</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-004</td>
+<td>IDOR sur la consultation des paniers</td>
+<td>A01: Broken Access Control</td>
+<td>Moyenne</td>
+<td style="text-align: right;">5.3</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-005</td>
+<td>BOLA sur les enregistrements utilisateurs et exposition de deluxeToken</td>
+<td>A01: Broken Access Control / A04: Insecure Design</td>
+<td>Élevée</td>
+<td style="text-align: right;">7.1</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-006</td>
+<td>Exposition des métadonnées de tous les utilisateurs</td>
+<td>A01: Broken Access Control / A09: Security Logging and Monitoring Failures</td>
+<td>Moyenne</td>
+<td style="text-align: right;">5.3</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-007</td>
+<td>Exposition non authentifiée de répertoires, clés et journaux</td>
+<td>A05: Security Misconfiguration / A09: Security Logging and Monitoring Failures</td>
+<td>Élevée</td>
+<td style="text-align: right;">8.7</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-008</td>
+<td>Configuration applicative et métriques publiques</td>
+<td>A05: Security Misconfiguration / A09: Security Logging and Monitoring Failures</td>
+<td>Moyenne</td>
+<td style="text-align: right;">6.9</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-009</td>
+<td>Redirection ouverte</td>
+<td>A01: Broken Access Control / A04: Insecure Design</td>
+<td>Moyenne</td>
+<td style="text-align: right;">5.3</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-010</td>
+<td>Absence de limitation de débit sur la connexion</td>
+<td>A07: Identification and Authentication Failures / A09: Security Logging and Monitoring Failures</td>
+<td>Moyenne</td>
+<td style="text-align: right;">6.9</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-011</td>
+<td>Divulgation des erreurs de base de données</td>
+<td>A10: Mishandling of Exceptional Conditions / A05: Security Misconfiguration</td>
+<td>Moyenne</td>
+<td style="text-align: right;">6.9</td>
+<td>Dynamique</td>
+</tr>
+<tr>
+<td>JS-012</td>
+<td>Hachage MD5 des mots de passe et identifiants faibles préchargés</td>
+<td>A02: Cryptographic Failures / A07: Identification and Authentication Failures</td>
+<td>Élevée</td>
+<td style="text-align: right;">7.6</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-013</td>
+<td>Mass assignment permettant l'inscription avec rôle administrateur</td>
+<td>A01: Broken Access Control / A04: Insecure Design</td>
+<td>Critique</td>
+<td style="text-align: right;">9.3</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-014</td>
+<td>Jeton JWT exposé dans localStorage et cookie sans attributs de sécurité</td>
+<td>A07: Identification and Authentication Failures / A02: Cryptographic Failures</td>
+<td>Moyenne</td>
+<td style="text-align: right;">5.3</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-015</td>
+<td>CSRF potentiel sur la modification du profil</td>
+<td>A01: Broken Access Control / A07: Identification and Authentication Failures</td>
+<td>Moyenne</td>
+<td style="text-align: right;">5.3</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-016</td>
+<td>SSRF dans l'import d'image de profil par URL</td>
+<td>A10: Mishandling of Exceptional Conditions / A04: Insecure Design</td>
+<td>Élevée</td>
+<td style="text-align: right;">7.2</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-017</td>
+<td>Écriture de fichiers arbitraire via extraction ZIP</td>
+<td>A01: Broken Access Control / A04: Insecure Design</td>
+<td>Critique</td>
+<td style="text-align: right;">9.3</td>
+<td>Revue de code</td>
+</tr>
+<tr>
+<td>JS-018</td>
+<td>Dépendances de production avec alertes de sécurité</td>
+<td>A06: Vulnerable and Outdated Components</td>
+<td>Élevée</td>
+<td style="text-align: right;">N/A</td>
+<td>Scan de dépendances</td>
+</tr>
+</tbody>
+</table>
+<h2>8. Fiches techniques détaillées</h2>
+<h3>JS-001 — Clé privée JWT intégrée au code et falsification de jetons</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A07: Identification and Authentication Failures / A02: Cryptographic Failures</li>
+<li><strong>Gravité :</strong> Critique</li>
+<li><strong>Score CVSS v4.0 :</strong> 9.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> lib/insecurity.ts; endpoints protégés par JWT</li>
+<li><strong>Paramètre :</strong> Clé RSA privée et payload du JWT</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Une clé privée RSA est intégrée en dur dans le code source. Un jeton RS256 falsifié avec cette clé a été accepté par l'API. Une clé HMAC est également intégrée en dur dans le même fichier.</p>
+<p><strong>Conditions d’exploitation :</strong> Connaissance du code source ou de la clé intégrée; aucune authentification valide n'est nécessaire pour produire un jeton accepté.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=high.</p>
+<p><strong>Preuve :</strong> Le test local a produit un jeton administrateur falsifié: GET /api/Users a retourné 24 utilisateurs et GET /api/Cards a retourné 2 cartes pour UserId=1. Clé et jeton expurgés des preuves.</p>
+<p><strong>Recommandation :</strong> Retirer toute clé privée du code et des images. Générer une paire de clés par déploiement, stocker la clé privée dans un gestionnaire de secrets avec rotation, et vérifier les algorithmes autorisés.</p>
+<p><strong>Source :</strong> <code>lib/insecurity.ts:20-21, lib/insecurity.ts:41-54</code></p>
+<h3>JS-002 — Injection SQL dans l'authentification</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A03: Injection</li>
+<li><strong>Gravité :</strong> Critique</li>
+<li><strong>Score CVSS v4.0 :</strong> 9.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /rest/user/login</li>
+<li><strong>Paramètre :</strong> email</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>L'email est interpolé directement dans une requête SQLite. Un payload booléen a contourne le mot de passe et retourne un jeton administrateur.</p>
+<p><strong>Conditions d’exploitation :</strong> Endpoint accessible sans authentification.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=high.</p>
+<p><strong>Preuve :</strong> POST avec email=' OR 1=1-- et mot de passe invalide: HTTP 200, umail=admin@juice-sh.op. Réponse normale avec compte inconnu: HTTP 401.</p>
+<p><strong>Recommandation :</strong> Utiliser des requêtes paramétrées Sequelize avec paramètres liés ou bind, valider le format de l'email et ne jamais concaténer les entrées dans le SQL.</p>
+<p><strong>Source :</strong> <code>routes/login.ts:32-35</code></p>
+<h3>JS-003 — Injection SQL dans la recherche de produits</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A03: Injection</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> 8.7</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /rest/products/search</li>
+<li><strong>Paramètre :</strong> q</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Le paramètre q est interpolé dans deux clauses LIKE sans paramétrage. Un test booléen a retourné 56 produits avec une condition vraie et 0 avec une condition fausse.</p>
+<p><strong>Conditions d’exploitation :</strong> Endpoint public; payload de moins de 200 caractères.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> zzzz' OR 1=1)) -- -&gt; 56 produits; zzzz' OR 1=2)) -- -&gt; 0 produit. Des erreurs SQLITE_ERROR ont également été observées avec des charges utiles mal formées.</p>
+<p><strong>Recommandation :</strong> Paramétrer la recherche avec des paramètres liés, utiliser des requêtes ORM sûres et limiter les erreurs renvoyées au client.</p>
+<p><strong>Source :</strong> <code>routes/search.ts:19-24</code></p>
+<h3>JS-004 — IDOR sur la consultation des paniers</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 5.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /rest/basket/:id</li>
+<li><strong>Paramètre :</strong> id</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>L'authentification est vérifiée, mais l’objet du panier n'est pas contrôlée. Un client peut lire le panier d'un autre utilisateur.</p>
+<p><strong>Conditions d’exploitation :</strong> Posséder un jeton client valide et connaître ou énumérer un identifiant de panier.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Jeton de jim (UserId=2): GET /rest/basket/1 a retourné HTTP 200 avec UserId=1 et 3 produits.</p>
+<p><strong>Recommandation :</strong> Vérifier que le panier demandé appartient à l'utilisateur du jeton avant toute lecture ou modification; retourner 403/404 en cas de non-correspondance.</p>
+<p><strong>Source :</strong> <code>routes/basket.ts:15-24; server.ts:386,429-430</code></p>
+<h3>JS-005 — BOLA sur les enregistrements utilisateurs et exposition de deluxeToken</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A04: Insecure Design</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> 7.1</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /api/Users and GET /api/Users/:id</li>
+<li><strong>Paramètre :</strong> id</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Tout utilisateur authentifié peut lire les enregistrements d'autres utilisateurs. Les réponses incluent des champs sensibles comme deluxeToken et des informations personnelles.</p>
+<p><strong>Conditions d’exploitation :</strong> Jeton client valide; identifiant utilisateur connu ou énumérable.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Avec le jeton de jim: GET /api/Users a retourné 24 enregistrements et GET /api/Users/1 a retourné HTTP 200 avec deluxeToken présent.</p>
+<p><strong>Recommandation :</strong> Appliquer une autorisation par objet et par champ, exclure les jetons et secrets des réponses, et restreindre ces API aux rôles administrateurs.</p>
+<p><strong>Source :</strong> <code>server.ts:393-397,520-544</code></p>
+<h3>JS-006 — Exposition des métadonnées de tous les utilisateurs</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A09: Security Logging and Monitoring Failures</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 5.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /rest/user/authentication-details</li>
+<li><strong>Paramètre :</strong> Aucun</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Lendpoint retourne la liste complète des utilisateurs à tout client authentifié, avec emails, rôles, adresses IP de connexion et masques de secrets.</p>
+<p><strong>Conditions d’exploitation :</strong> Jeton de n'importe quel utilisateur valide.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Avec un jeton client: HTTP 200 et 24 enregistrements utilisateurs.</p>
+<p><strong>Recommandation :</strong> Restreindre l’endpoint aux administrateurs et ne retourner que les informations strictement nécessaires.</p>
+<p><strong>Source :</strong> <code>routes/authenticatedUsers.ts:10-31; server.ts:428,638</code></p>
+<h3>JS-007 — Exposition non authentifiée de répertoires, clés et journaux</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A05: Security Misconfiguration / A09: Security Logging and Monitoring Failures</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> 8.7</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> /ftp/, /encryptionkeys/, /support/logs/ et fichiers sélectionnés</li>
+<li><strong>Paramètre :</strong> Chemin de fichier</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Les listings de répertoires et plusieurs fichiers sensibles sont accessibles sans authentification, dont une clé premium, des documents et des journaux d'accès.</p>
+<p><strong>Conditions d’exploitation :</strong> Accès réseau à l'instance.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> HTTP 200 pour les trois listings; HTTP 200 pour /encryptionkeys/premium.key, /ftp/acquisitions.md, /support/logs/audit.json et le journal d'accès. Contenu non reproduit dans les preuves.</p>
+<p><strong>Recommandation :</strong> Ne pas servir ces répertoires via le serveur web. Placer les secrets et journaux hors du racine public, exiger une authentification et appliquer une autorisation par fichier.</p>
+<p><strong>Source :</strong> <code>server.ts:290-306; routes/keyServer.ts; routes/logfileServer.ts</code></p>
+<h3>JS-008 — Configuration applicative et métriques publiques</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A05: Security Misconfiguration / A09: Security Logging and Monitoring Failures</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 6.9</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /rest/admin/application-configuration and GET /metrics</li>
+<li><strong>Paramètre :</strong> Aucun</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>La configuration complète et les métriques Prometheus sont accessibles sans authentification, exposant des informations sur la version, les utilisateurs, les commandes et le fonctionnement interne.</p>
+<p><strong>Conditions d’exploitation :</strong> Accès réseau à l'instance.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> HTTP 200 pour la configuration (36154 octets) et /metrics (25670 octets) sans jeton.</p>
+<p><strong>Recommandation :</strong> Protéger ces endpoints par authentification et réseau interne, ou les désactiver en production. Filtrer les métriques publiques.</p>
+<p><strong>Source :</strong> <code>routes/appConfiguration.ts:10-15; server.ts:643-644,713-714</code></p>
+<h3>JS-009 — Redirection ouverte</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A04: Insecure Design</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 5.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /redirect</li>
+<li><strong>Paramètre :</strong> to</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>La liste d'autorisation utilise une recherche de sous-chaîne avec includes. Une URL externe contenant une URL autorisée dans son chemin est acceptée.</p>
+<p><strong>Conditions d’exploitation :</strong> L'utilisateur suit un lien vers /redirect avec une URL malveillante.</p>
+<p><strong>Impacts :</strong> confidentialité=low, intégrité=medium, disponibilité=low.</p>
+<p><strong>Preuve :</strong> HTTP 302 vers https://example.com/https://github.com/juice-shop/juice-shop sans suivre la redirection.</p>
+<p><strong>Recommandation :</strong> Comparer le schéma, l'hôte et le port avec une liste d'autorisation exacte; rejeter les URLs avec utilisateurs, fragments ou chemins suspects.</p>
+<p><strong>Source :</strong> <code>routes/redirect.ts:12-22; lib/insecurity.ts:122-138</code></p>
+<h3>JS-010 — Absence de limitation de débit sur la connexion</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A07: Identification and Authentication Failures / A09: Security Logging and Monitoring Failures</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 6.9</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /rest/user/login</li>
+<li><strong>Paramètre :</strong> email, password</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>La limitation de débit est configurée uniquement pour /rest/user/reset-password. Six échecs de connexion consécutifs n'ont produit aucun HTTP 429.</p>
+<p><strong>Conditions d’exploitation :</strong> Requêtes répétées vers l’endpoint de connexion.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=medium, disponibilité=medium.</p>
+<p><strong>Preuve :</strong> Six réponses 401 consécutives, aucun 429. Le code ne configure pas de limitation de débit sur /rest/user/login.</p>
+<p><strong>Recommandation :</strong> Appliquer un limitation de débit par compte et par IP, avec backoff et alertes, sans bloquer les utilisateurs légitimes de manière permanente.</p>
+<p><strong>Source :</strong> <code>server.ts:373-381,633</code></p>
+<h3>JS-011 — Divulgation des erreurs de base de données</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A10: Mishandling of Exceptional Conditions / A05: Security Misconfiguration</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 6.9</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> GET /rest/products/search and POST /rest/user/login</li>
+<li><strong>Paramètre :</strong> q, corps JSON</li>
+<li><strong>Vérification :</strong> Dynamique</li>
+</ul>
+<p>Les erreurs SQL et les erreurs de parse JSON sont renvoyées dans des pages HTML détaillées au client.</p>
+<p><strong>Conditions d’exploitation :</strong> Envoyer une entrée mal formée ou un payload SQL invalide.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Des réponses HTTP 500 avec SQLITE_ERROR et SyntaxError ont été observées.</p>
+<p><strong>Recommandation :</strong> Journaliser les détails côté serveur et renvoyer un message générique avec un identifiant de corrélation.</p>
+<p><strong>Source :</strong> <code>server.ts:718-720; routes/search.ts:23-53</code></p>
+<h3>JS-012 — Hachage MD5 des mots de passe et identifiants faibles préchargés</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A02: Cryptographic Failures / A07: Identification and Authentication Failures</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> 7.6</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> Modèle User et données statiques</li>
+<li><strong>Paramètre :</strong> password</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>Le setter du modèle User utilise MD5 sans sel ni travail de calcul. Des comptes de test avec mots de passe faibles sont également préchargés.</p>
+<p><strong>Conditions d’exploitation :</strong> Accès à la base ou à une sauvegarde; les identifiants préchargés sont connus dans le dépôt.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: security.hash utilise createHash('md5') et le setter appelle cette fonction. Aucun test de cassage de mot de passe n'a été effectué.</p>
+<p><strong>Recommandation :</strong> Utiliser Argon2id ou bcrypt avec sel unique et coût adapté, forcer la rotation des identifiants et supprimer les comptes par défaut en production.</p>
+<p><strong>Source :</strong> <code>lib/insecurity.ts:41; models/user.ts:70-74; data/static/users.yml</code></p>
+<h3>JS-013 — Mass assignment permettant l'inscription avec rôle administrateur</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A04: Insecure Design</li>
+<li><strong>Gravité :</strong> Critique</li>
+<li><strong>Score CVSS v4.0 :</strong> 9.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /api/Users</li>
+<li><strong>Paramètre :</strong> role</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>L'API générée pour User n'exclut que password et totpSecret. Le champ role, qui accepte admin, est donc susceptible d'être fourni lors de l'inscription.</p>
+<p><strong>Conditions d’exploitation :</strong> Accès à l’endpoint d'inscription; test dynamique de création non exécuté pour éviter de persister un compte administrateur.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=high.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: la ressource User n'exclut pas role et le modèle accepte les valeurs customer, deluxe, accounting et admin.</p>
+<p><strong>Recommandation :</strong> Utiliser une liste blanche stricte des champs inscriptibles, forcer role=customer côté serveur et interdire toute modification du rôle via l'API publique.</p>
+<p><strong>Source :</strong> <code>server.ts:518-555; models/user.ts:76-80; routes/verify.ts:52-56</code></p>
+<h3>JS-014 — Jeton JWT exposé dans localStorage et cookie sans attributs de sécurité</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A07: Identification and Authentication Failures / A02: Cryptographic Failures</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 5.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> Frontend de connexion</li>
+<li><strong>Paramètre :</strong> token</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>Le frontend stocke le JWT dans localStorage et dans un cookie créé sans options Secure, HttpOnly ou SameSite. Cela facilite son vol par XSS ou son envoi dans un contexte cross-site.</p>
+<p><strong>Conditions d’exploitation :</strong> Exécution d'un script dans l'origine ou requête cross-site depuis un navigateur.</p>
+<p><strong>Impacts :</strong> confidentialité=medium, intégrité=medium, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: localStorage.setItem('token', ...) et cookieService.put('token', ..., { expires }) sans attributs de sécurité.</p>
+<p><strong>Recommandation :</strong> Préférer un cookie HttpOnly, Secure et SameSite=strict avec rotation des jetons; éviter localStorage pour les jetons sensibles.</p>
+<p><strong>Source :</strong> <code>frontend/src/app/login/login.component.ts:149-154</code></p>
+<h3>JS-015 — CSRF potentiel sur la modification du profil</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A07: Identification and Authentication Failures</li>
+<li><strong>Gravité :</strong> Moyenne</li>
+<li><strong>Score CVSS v4.0 :</strong> 5.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /profile</li>
+<li><strong>Paramètre :</strong> username</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>La route utilise le cookie de session et ne met pas en œuvre de jeton CSRF. Le contrôle d'origine est utilisé pour un challenge mais pas comme protection systématique.</p>
+<p><strong>Conditions d’exploitation :</strong> Victime authentifiée visitant une page malveillante; test dynamique non exécuté pour éviter de modifier le profil.</p>
+<p><strong>Impacts :</strong> confidentialité=low, intégrité=medium, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: updateUserProfile lit req.cookies.token et met à jour username sans validation CSRF.</p>
+<p><strong>Recommandation :</strong> Implémenter une protection CSRF synchronizer token ou SameSite=strict, et valider l'origine pour toutes les requêtes modifiantes.</p>
+<p><strong>Source :</strong> <code>routes/updateUserProfile.ts:15-43; server.ts:703-705</code></p>
+<h3>JS-016 — SSRF dans l'import d'image de profil par URL</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A10: Mishandling of Exceptional Conditions / A04: Insecure Design</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> 7.2</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:L/VA:L/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /profile/image/url</li>
+<li><strong>Paramètre :</strong> imageUrl</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>Le serveur appelle fetch(imageUrl) sans liste d'autorisation ni blocage des adresses internes. Le code source documente explicitement une surface SSRF.</p>
+<p><strong>Conditions d’exploitation :</strong> Utilisateur authentifié; test dynamique non exécuté car il modifierait le profil eteffectuerait une requête sortante.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=low, disponibilité=low.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: fetch(url) avec url contrôlée par req.body.imageUrl.</p>
+<p><strong>Recommandation :</strong> Autoriser uniquement des domaines attendus, résoudre et bloquer les adresses privées/loopback, limiter les redirections et le temps de réponse.</p>
+<p><strong>Source :</strong> <code>routes/profileImageUrlUpload.ts:20-37</code></p>
+<h3>JS-017 — Écriture de fichiers arbitraire via extraction ZIP</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A01: Broken Access Control / A04: Insecure Design</li>
+<li><strong>Gravité :</strong> Critique</li>
+<li><strong>Score CVSS v4.0 :</strong> 9.3</li>
+<li><strong>Vecteur :</strong> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N</code></li>
+<li><strong>Endpoint / composant :</strong> POST /file-upload</li>
+<li><strong>Paramètre :</strong> file</li>
+<li><strong>Vérification :</strong> Revue de code</li>
+</ul>
+<p>L'extraction ZIP utilise le nom d'entrée dans un chemin de destination sans normalisation ni vérification que le fichier reste dans le répertoire de destination.</p>
+<p><strong>Conditions d’exploitation :</strong> Téléversement d'une archive ZIP; test dynamique non exécuté pour éviter toute écriture hors de la zone de test.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=high.</p>
+<p><strong>Preuve :</strong> Confirmation par code source: path.resolve('uploads/complaints/' + fileName) puis createWriteStream avec le même nom non validé.</p>
+<p><strong>Recommandation :</strong> Rejeter les chemins absolus et les segments .., normaliser les noms, extraire dans un répertoire dédié et vérifier le chemin réel avant chaque écriture.</p>
+<p><strong>Source :</strong> <code>routes/fileUpload.ts:27-35</code></p>
+<h3>JS-018 — Dépendances de production avec alertes de sécurité</h3>
+<ul>
+<li><strong>Catégorie OWASP :</strong> A06: Vulnerable and Outdated Components</li>
+<li><strong>Gravité :</strong> Élevée</li>
+<li><strong>Score CVSS v4.0 :</strong> N/A</li>
+<li><strong>Vecteur :</strong> <code>N/A</code></li>
+<li><strong>Endpoint / composant :</strong> Dépendances npm racine et frontend</li>
+<li><strong>Paramètre :</strong> Versions installées</li>
+<li><strong>Vérification :</strong> Scan de dépendances</li>
+</ul>
+<p>npm audit signale 52 alertes dans les dépendances de production racine et 22 dans le frontend. Les alertes incluent jsonwebtoken, express-jwt, jws, sanitize-html, marsdb, pdfkit, handlebars et vite.</p>
+<p><strong>Conditions d’exploitation :</strong> Exploitabilité dépend du chemin d'utilisation de chaque dépendance; le scan ne prouve pas à lui seul une exploitation.</p>
+<p><strong>Impacts :</strong> confidentialité=high, intégrité=high, disponibilité=high.</p>
+<p><strong>Preuve :</strong> npm audit --omit=dev --json: racine total=52 (9 critiques, 23 hautes), frontend total=22 (1 critique, 2 hautes). Résultats bruts conservés dans evidence/.</p>
+<p><strong>Recommandation :</strong> Mettre à jour les dépendances directes et transitives, produire un SBOM, traiter les alertes sans correctif et valider les migrations majeures dans un environnement de test.</p>
+<p><strong>Source :</strong> <code>package.json; frontend/package.json; evidence/npm-audit-root-production.json; evidence/npm-audit-frontend-production.json</code></p>
+<h2>9. Preuves et expurgation</h2>
+<p>Les preuves sont dans <code>evidence/</code>. Les jetons, clés privées, empreintes de mots de passe, numéros de carte et contenus de journaux sensibles n’y sont pas reproduits. <code>dynamic-results.json</code> contient les résultats expurgés.</p>
+<h2>10. Évaluation des risques</h2>
+<ul>
+<li>Critique : 4 constats.</li>
+<li>Élevée : 6 constats.</li>
+<li>Moyenne : 8 constats.</li>
+<li>Les scores CVSS v4.0 ont été calculés avec un implémentation local; les alertes de dépendances n’ont pas de score unique.</li>
+</ul>
+<h2>11. Recommandations et plan de remédiation</h2>
+<p>Voir <code>remediation-plan.md</code> pour le détail P0/P1/P2/P3, les composants, la difficulté, les critères de validation et les tests de non-régression.</p>
+<h2>12. Conclusion</h2>
+<p>L’instance locale présente des faiblesses critiques attendues dans une application de formation. Une remédiation doit prioritairement traiter l’authentification, les injections SQL, les rôles et l’extraction de fichiers avant toute réutilisation hors laboratoire.</p>
+<h2>13. Annexes techniques</h2>
+<h3>Résultats négatifs</h3>
+<ul>
+<li>Les charges utiles de traversée de chemin testés sur <code>/ftp</code>, <code>/encryptionkeys</code> et <code>/support/logs</code> ont retourné HTTP 403.</li>
+<li><code>/api/Users</code> et <code>/rest/user/authentication-details</code> sans jeton ont retourné HTTP 401; le problème concerne l’autorisation après authentification.</li>
+<li><code>Access-Control-Allow-Origin: *</code> a été observé, mais aucun exploitation cross-origin avec identifiants n’a été confirmée.</li>
+<li><code>Content-Security-Policy</code> et <code>Strict-Transport-Security</code> sont absents; il s’agit de durcissements à traiter, pas d’un exploit autonome démontré.</li>
+</ul>
+<h3>Limitations</h3>
+<ul>
+<li>Aucun test destructif ou persistant sur les uploads, le SSRF, la modification de profil ou la création de comptes.</li>
+<li>Les fonctionnalités Web3 et LLM dépendantes de services externes n’ont pas été testées.</li>
+<li>Les alertes <code>npm audit</code> doivent être validées selon le chemin d’exécution et les correctifs disponibles.</li>
+</ul>
+<h3>Commandes principales</h3>
+<pre><code class="language-bash">curl -sS -D - http://127.0.0.1:3000/
+npm audit --omit=dev --json
+cd frontend &amp;&amp; npm audit --omit=dev --json
+</code></pre>
+</body>
+</html>
