@@ -11,15 +11,16 @@ SENTRIX est séparé des applications existantes du dépôt HEC.
 
 ## Flux actuel
 
-Le frontend appelle `GET /api/health` via TanStack Query. L’API retourne son état et l’environnement configuré. La base de données est configurée mais n’est pas encore interrogée par cette phase.
+Le frontend appelle `GET /api/health` et les routes `/api/auth/*` via TanStack Query. L’API utilise PostgreSQL pour les utilisateurs et les sessions. Le cookie de session est envoyé avec `credentials: include`.
 
 ## Organisation backend
 
-- `app/core/` : configuration et connexion SQLAlchemy.
-- `app/api/` : routes API.
+- `app/core/` : configuration, sécurité et connexion SQLAlchemy.
+- `app/api/` : routes API et dépendances.
 - `app/models/` : modèles SQLAlchemy.
 - `app/schemas/` : schémas Pydantic.
 - `app/services/` : services applicatifs.
+- `app/migrations/` : migrations Alembic.
 - `app/scanners/` : modules de scan défensif.
 - `app/reports/` : génération de rapports.
 

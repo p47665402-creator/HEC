@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     frontend_url: str = "http://127.0.0.1:5173"
     backend_url: str = "http://127.0.0.1:8000"
     cors_origins: str = "http://127.0.0.1:5173"
+    session_cookie_name: str = "sentrix_session"
+    session_cookie_secure: bool = False
+    session_ttl_hours: int = 168
 
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
